@@ -232,6 +232,18 @@ footer .firma{font-family:var(--script);font-style:normal;font-size:2.2rem;color
 .lluvia{position:fixed;inset:0;pointer-events:none;z-index:70;overflow:hidden}
 .lluvia span{position:absolute;top:-40px;animation:cae linear forwards}
 @keyframes cae{to{transform:translateY(115vh) rotate(540deg)}}
+#sim{position:fixed;left:12px;bottom:12px;z-index:35;padding:10px 12px;border-radius:14px;max-width:calc(100vw - 84px);
+  background:rgba(12,18,44,.9);border:1px solid rgba(227,180,90,.5);backdrop-filter:blur(8px);box-shadow:0 10px 28px rgba(0,0,0,.5);font-size:.85rem;color:var(--crema)}
+#sim .sim-t{font-weight:800;color:var(--oro);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+#sim .sim-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#sim .sim-row+.sim-row{margin-top:7px}
+#sim button{border:1px solid rgba(227,180,90,.45);background:rgba(227,180,90,.12);color:var(--crema);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit;font-weight:700}
+#sim button:hover{background:rgba(227,180,90,.28)}
+#simFecha{min-width:190px;text-align:center;font-family:var(--serif);font-size:1.15rem;font-weight:700;line-height:1.1}
+#simFecha::first-letter{text-transform:uppercase}
+body:has(#sim) .app{padding-bottom:170px}
+#simFecha small{display:block;font-family:var(--sans);font-size:.72rem;font-weight:600;opacity:.7;font-variant-numeric:tabular-nums}
+#sim.mini .sim-row:last-child button:not([data-a="min"]),#sim.mini .sim-t{display:none}
 .modo-prev{position:fixed;left:12px;bottom:12px;z-index:30;font-size:.75rem;padding:6px 10px;border-radius:8px;background:rgba(227,180,90,.18);color:var(--oro);border:1px solid rgba(227,180,90,.4)}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
@@ -358,13 +370,19 @@ const FORMA = {24:"grande", 1:"ancha", 12:"alta", 18:"ancha", 6:"alta"};
 const ICONOS = ["🎁","⭐","❄️","🕯️","🔔","✨","🌙","🎀","☃️","🌟","💫","🍭"];
 
 const PREVIEW = new URLSearchParams(location.search).has("preview");
-const KEY = PREVIEW ? "adviento-le-preview" : "adviento-le";
+/* 🕰️ SIMULADOR: solo aparece si abres el link con ?sim (ella nunca lo ve) */
+const SIM = !PREVIEW && new URLSearchParams(location.search).has("sim");
+const SIM_OFF = "adviento-le-sim-offset";
+if (SIM && localStorage.getItem(SIM_OFF) === null)
+  localStorage.setItem(SIM_OFF, new Date(CONFIG.anio, 11, 1, 8, 0, 0).getTime() - Date.now());
+const ahora = () => Date.now() + (SIM ? +(localStorage.getItem(SIM_OFF) || 0) : 0);
+const KEY = PREVIEW ? "adviento-le-preview" : (SIM ? "adviento-le-sim" : "adviento-le");
 let abiertos = new Set(JSON.parse(localStorage.getItem(KEY) || "[]"));
 const guardar = () => localStorage.setItem(KEY, JSON.stringify([...abiertos]));
 
 const $ = s => document.querySelector(s);
 const fechaDia = n => new Date(CONFIG.anio, 11, n, 0, 0, 0);
-const disponible = n => PREVIEW || Date.now() >= fechaDia(n).getTime();
+const disponible = n => PREVIEW || ahora() >= fechaDia(n).getTime();
 const meses = "de diciembre";
 
 $("#introNombre").textContent = CONFIG.para;
@@ -390,7 +408,7 @@ if (PREVIEW) { const m=document.createElement("div"); m.className="modo-prev"; m
 /* ---------- Calendario ---------- */
 function pintar(){
   const g=$("#grid"); if(g.children.length) g.classList.add("ya"); g.innerHTML="";
-  const hoy=new Date(); const esHoy = n => hoy.getFullYear()===CONFIG.anio && hoy.getMonth()===11 && hoy.getDate()===n;
+  const hoy=new Date(ahora()); const esHoy = n => hoy.getFullYear()===CONFIG.anio && hoy.getMonth()===11 && hoy.getDate()===n;
   ORDEN.forEach((n,i)=>{
     const b=document.createElement("button");
     b.className=`puerta ${COLORES[(n*7)%COLORES.length]} ${FORMA[n]||""}`;
@@ -408,7 +426,7 @@ function pintar(){
 function tocar(n,b){
   if(!disponible(n)){
     b.classList.remove("sacude"); void b.offsetWidth; b.classList.add("sacude");
-    const d=Math.ceil((fechaDia(n)-Date.now())/86400000);
+    const d=Math.ceil((fechaDia(n)-ahora())/86400000);
     const frases=[`Aún no… faltan ${d} día${d>1?"s":""} 🤭`,`Paciencia, Luz Estrella ✨ Esta se abre el ${n} ${meses}`,`¡Sin trampas! 😜 Vuelve el ${n} ${meses}`];
     toast(frases[n%frases.length]); return;
   }
@@ -471,16 +489,48 @@ let tt; function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.
 
 /* ---------- Reloj ---------- */
 function reloj(){
-  const now=Date.now(), y=CONFIG.anio, inicio=fechaDia(1).getTime(), navidad=new Date(y,11,25).getTime();
+  const now=ahora(), y=CONFIG.anio, inicio=fechaDia(1).getTime(), navidad=new Date(y,11,25).getTime();
   const fmt=ms=>{ const s=Math.max(0,Math.floor(ms/1000)); const d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60), x=s%60;
     return (d?`<b>${d}</b>d `:"")+`<b>${String(h).padStart(2,"0")}</b>h <b>${String(m).padStart(2,"0")}</b>m <b>${String(x).padStart(2,"0")}</b>s`; };
   let t;
   if(PREVIEW) t="Modo vista previa ✨ todas las sorpresas están disponibles";
   else if(now<inicio) t=`Tu primera sorpresa llega en ${fmt(inicio-now)}`;
-  else if(now<fechaDia(24).getTime()){ const hoy=new Date().getDate(); t=`La próxima puertita se abre en ${fmt(fechaDia(hoy+1)-now)}`; }
+  else if(now<fechaDia(24).getTime()){ const hoy=new Date(now).getDate(); t=`La próxima puertita se abre en ${fmt(fechaDia(hoy+1)-now)}`; }
   else if(now<navidad) t=`Faltan ${fmt(navidad-now)} para Navidad 🎄`;
   else t=`¡Feliz Navidad, Luz Estrella! 🎄✨`;
   $("#relojTxt").innerHTML=t;
+  // si cambia el día (a medianoche), se repinta solo y se desbloquea la nueva puerta
+  const dk=new Date(now).toDateString();
+  if(reloj.dia && reloj.dia!==dk && $("#grid").children.length){ pintar(); if(SIM) toast("🌙 ¡Es medianoche! Se abrió una puertita nueva ✨"); }
+  reloj.dia=dk;
+  if(SIM) simPintar();
+}
+
+/* ---------- Simulador de fechas (solo con ?sim) ---------- */
+function simIr(fechaMs){ localStorage.setItem(SIM_OFF, fechaMs - Date.now()); reloj.dia=new Date(fechaMs).toDateString(); pintar(); reloj(); }
+function simDia(delta){
+  const d=new Date(ahora()); d.setDate(d.getDate()+delta); d.setHours(8,0,0,0);
+  const min=new Date(CONFIG.anio,10,30,8).getTime(), max=new Date(CONFIG.anio,11,25,8).getTime();
+  simIr(Math.min(max,Math.max(min,d.getTime())));
+}
+function simPintar(){
+  const el=$("#simFecha"); if(!el) return;
+  const d=new Date(ahora());
+  const dia=d.toLocaleDateString("es",{weekday:"long",day:"numeric",month:"long"});
+  el.innerHTML=`${dia}<small>${d.toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</small>`;
+}
+if(SIM){
+  const p=document.createElement("div"); p.id="sim";
+  p.innerHTML=`<div class="sim-t">🕰️ Simulador · así lo vive Luz Estrella</div>
+    <div class="sim-row"><button data-a="-1" title="Día anterior">◀</button><div id="simFecha"></div><button data-a="1" title="Día siguiente">▶</button></div>
+    <div class="sim-row"><button data-a="noche">🌙 Saltar a medianoche</button><button data-a="reset">↺ Empezar de cero</button><button data-a="min" title="Ocultar">–</button></div>`;
+  document.body.appendChild(p);
+  p.onclick=e=>{ const a=e.target.dataset.a; if(!a) return;
+    if(a==="-1"||a==="1") simDia(+a);
+    else if(a==="noche"){ const d=new Date(ahora()); d.setDate(d.getDate()+1); d.setHours(0,0,0,0); simIr(d.getTime()-5000); toast("Faltan 5 segundos para medianoche… 👀"); }
+    else if(a==="reset"){ if(confirm("¿Volver al 1 de diciembre y cerrar todas las puertas?")){ abiertos=new Set(); guardar(); simIr(new Date(CONFIG.anio,11,1,8).getTime()); } }
+    else if(a==="min") p.classList.toggle("mini");
+  };
 }
 reloj(); setInterval(reloj,1000);
 
